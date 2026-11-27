@@ -329,3 +329,21 @@ impl AsadaContract {
         Ok(total)
     }
 
+    /// Donation to the community fund (e.g. a municipal or NGO grant).
+    pub fn donate(env: Env, donor: Address, amount: i128) -> Result<(), Error> {
+        donor.require_auth();
+        storage::require_not_paused(&env)?;
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let mut stats = storage::stats(&env);
+        stats.total_donations = stats
+            .total_donations
+            .checked_add(amount)
+            .ok_or(Error::Overflow)?;
+        storage::set_stats(&env, &stats);
+        collect(&env, &donor, amount);
+        DonationReceived { donor, amount }.publish(&env);
+        Ok(())
+    }
+
