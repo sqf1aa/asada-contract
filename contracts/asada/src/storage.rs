@@ -199,3 +199,34 @@ pub fn is_reader(env: &Env, reader: &Address) -> bool {
     read(env, &DataKey::Reader(reader.clone())).unwrap_or(false)
 }
 
+pub fn subscriber(env: &Env, account: &Address) -> Result<Subscriber, Error> {
+    read(env, &DataKey::Subscriber(account.clone())).ok_or(Error::SubscriberNotFound)
+}
+
+pub fn save_subscriber(env: &Env, sub: &Subscriber) {
+    write(env, &DataKey::Subscriber(sub.account.clone()), sub);
+}
+
+pub fn bill(env: &Env, account: &Address, period: u32) -> Result<Bill, Error> {
+    read(env, &DataKey::Bill(account.clone(), period)).ok_or(Error::BillNotFound)
+}
+
+pub fn save_bill(env: &Env, bill: &Bill) {
+    write(env, &DataKey::Bill(bill.account.clone(), bill.period), bill);
+}
+
+pub fn incident(env: &Env, id: u32) -> Result<Incident, Error> {
+    read(env, &DataKey::Incident(id)).ok_or(Error::IncidentNotFound)
+}
+
+pub fn save_incident(env: &Env, incident: &Incident) {
+    write(env, &DataKey::Incident(incident.id), incident);
+}
+
+pub fn proposal(env: &Env, id: u32) -> Result<Proposal, Error> {
+    read(env, &DataKey::Proposal(id)).ok_or(Error::ProposalNotFound)
+}
+
+pub fn save_proposal(env: &Env, proposal: &Proposal) {
+    write(env, &DataKey::Proposal(proposal.id), proposal);
+}
