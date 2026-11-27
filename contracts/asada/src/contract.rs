@@ -203,3 +203,22 @@ impl AsadaContract {
         Ok(())
     }
 
+    // ------------------------------------------------------------------
+    // Readings and billing
+    // ------------------------------------------------------------------
+
+    /// An authorized reader records a meter reading and a bill is issued.
+    /// Returns the bill amount.
+    pub fn record_reading(
+        env: Env,
+        reader: Address,
+        account: Address,
+        period: u32,
+        reading: u32,
+    ) -> Result<i128, Error> {
+        reader.require_auth();
+        if reader != storage::admin(&env) && !storage::is_reader(&env, &reader) {
+            return Err(Error::NotAuthorized);
+        }
+        tariff::validate_period(period)?;
+
