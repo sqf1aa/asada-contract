@@ -39,3 +39,45 @@ El agua es un servicio básico y las ASADAS dependen de la **confianza de la com
 
 ---
 
+## ⚙️ Cómo funciona
+
+### Roles
+- **Junta directiva (admin):** registra abonados, fija la tarifa, propone gastos y atiende incidentes.
+- **Fontaneros (readers):** registran las lecturas de los medidores.
+- **Abonados (subscribers):** pagan recibos, reportan incidentes y votan los gastos.
+
+### Tarifa escalonada (por bloques)
+```
+recibo = cargo_fijo
+       + min(consumo, 15) × precio_bloque1
+       + (consumo entre 15 y 40) × precio_bloque2
+       + (consumo sobre 40) × precio_bloque3        ← castiga el desperdicio
+
+Comercial: × 1.5      Tarifa social: −50%      Mora (después de 15 días): +10%
+```
+
+### Flujo de un mes
+```
+Fontanero ──record_reading──▶ Se genera el recibo (Bill) ──▶ deuda del abonado
+Abonado   ──pay_bill(s)─────▶ Tokens al fondo de la ASADA (con mora si venció)
+Junta     ──suspend_service─▶ Solo si debe 2+ recibos
+Vecino    ──report_incident─▶ Junta: start_incident → emergency_expense → resolve_incident
+Junta     ──create_proposal─▶ Abonados: vote ─▶ finalize_proposal ─▶ execute_proposal
+```
+
+### Funciones del contrato (48 exportadas)
+
+| Área | Funciones |
+|---|---|
+| Admin | `__constructor`, `propose_admin`, `accept_admin`, `set_paused`, `upgrade`, `update_tariff`, `add_reader`, `remove_reader` |
+| Abonados | `register_subscriber`, `update_category`, `deactivate_subscriber` |
+| Facturación | `record_reading`, `pay_bill`, `pay_bills`, `donate`, `amount_due`, `quote` |
+| Servicio | `suspend_service`, `reconnect_service` |
+| Incidentes | `report_incident`, `start_incident`, `resolve_incident`, `emergency_expense` |
+| Votación | `create_proposal`, `cancel_proposal`, `vote`, `finalize_proposal`, `execute_proposal` |
+| Consultas | `get_stats`, `get_subscriber`, `subscriber_by_meter`, `list_subscribers`, `get_bill`, `list_bill_periods`, `get_incident`, `get_proposal`, `has_voted`, `treasury_balance`, ... |
+
+Todas las acciones importantes emiten **eventos** (`BillIssued`, `BillPaid`, `ServiceSuspended`, `FundsSpent`, `VoteCast`, ...) que un frontend puede mostrar como historial público.
+
+---
+
