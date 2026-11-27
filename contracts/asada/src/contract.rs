@@ -566,3 +566,24 @@ impl AsadaContract {
         Ok(())
     }
 
+    /// An eligible subscriber votes for or against (one vote per meter).
+    /// Eligible = registered before the proposal, active and not suspended.
+    pub fn vote(env: Env, voter: Address, proposal_id: u32, support: bool) -> Result<(), Error> {
+        voter.require_auth();
+        let sub = storage::subscriber(&env, &voter)?;
+        let mut p = storage::proposal(&env, proposal_id)?;
+        if p.status != ProposalStatus::Active {
+            return Err(Error::ProposalNotActive);
+        }
+        if env.ledger().timestamp() > p.deadline {
+            return Err(Error::VotingClosed);
+        }
+        if !sub.active || sub.suspended || sub.index >= p.eligible_voters {
+            return Err(Error::NotEligibleToVote);
+        }
+        let vote_key = DataKey::Vote(proposal_id, voter.clone());
+        if storage::has(&env, &vote_key) {
+            return Err(Error::AlreadyVoted);
+        }
+        storage::write(&env, &vote_key, &support);
+
