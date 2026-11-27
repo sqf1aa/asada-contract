@@ -62,3 +62,24 @@ pub struct Subscriber {
     pub registered_at: u64,
 }
 
+/// Monthly water bill.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Bill {
+    pub account: Address,
+    /// Period in YYYYMM format (e.g. 202611).
+    pub period: u32,
+    pub previous_reading: u32,
+    pub current_reading: u32,
+    pub consumption: u32,
+    pub amount: i128,
+    /// Late fee rate frozen at issuance, so tariff changes are never retroactive.
+    pub late_fee_bps: u32,
+    pub issued_at: u64,
+    pub due_at: u64,
+    pub paid: bool,
+    pub paid_amount: i128,
+    pub paid_at: u64,
+    pub paid_by: Option<Address>,
+}
+
