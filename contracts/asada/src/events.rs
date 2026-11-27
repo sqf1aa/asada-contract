@@ -141,3 +141,40 @@ pub struct IncidentUpdated {
     pub status: IncidentStatus,
 }
 
+// --- Governance & funds ---
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProposalCreated {
+    #[topic]
+    pub id: u32,
+    pub amount: i128,
+    pub recipient: Address,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VoteCast {
+    #[topic]
+    pub id: u32,
+    pub voter: Address,
+    pub support: bool,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProposalFinalized {
+    #[topic]
+    pub id: u32,
+    pub status: ProposalStatus,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FundsSpent {
+    #[topic]
+    pub recipient: Address,
+    pub amount: i128,
+    pub proposal_id: Option<u32>,
+    pub incident_id: Option<u32>,
+}
