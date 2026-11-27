@@ -181,3 +181,21 @@ pub fn next_id(env: &Env, key: &DataKey) -> Result<u32, Error> {
     Ok(id)
 }
 
+pub fn increment_active(env: &Env) {
+    let n = counter(env, &DataKey::ActiveSubscriberCount);
+    set_counter(env, &DataKey::ActiveSubscriberCount, n + 1);
+}
+
+pub fn decrement_active(env: &Env) {
+    let n = counter(env, &DataKey::ActiveSubscriberCount);
+    set_counter(env, &DataKey::ActiveSubscriberCount, n.saturating_sub(1));
+}
+
+// ---------------------------------------------------------------------------
+// Entities
+// ---------------------------------------------------------------------------
+
+pub fn is_reader(env: &Env, reader: &Address) -> bool {
+    read(env, &DataKey::Reader(reader.clone())).unwrap_or(false)
+}
+
