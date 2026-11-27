@@ -122,3 +122,43 @@ mod tests {
         assert_eq!(bill_amount(&t, Category::Residential, 41), Ok(8_000));
     }
 
+    #[test]
+    fn overflow_is_reported() {
+        let mut t = t();
+        t.tier3_price = i128::MAX;
+        assert_eq!(
+            bill_amount(&t, Category::Residential, 100),
+            Err(Error::Overflow)
+        );
+        assert_eq!(apply_bps(i128::MAX, 2), Err(Error::Overflow));
+    }
+
+    #[test]
+    fn late_fee_only_after_due_date() {
+        assert_eq!(late_fee(2_000, 1_000, 100, 100), Ok(0));
+        assert_eq!(late_fee(2_000, 1_000, 100, 101), Ok(200));
+    }
+
+    #[test]
+    fn periods() {
+        assert!(validate_period(202611).is_ok());
+        assert!(validate_period(202601).is_ok());
+        assert_eq!(validate_period(202600), Err(Error::InvalidPeriod));
+        assert_eq!(validate_period(202613), Err(Error::InvalidPeriod));
+        assert_eq!(validate_period(199912), Err(Error::InvalidPeriod));
+    }
+
+    #[test]
+    fn tariff_validation() {
+        assert!(validate_tariff(&t()).is_ok());
+        let mut bad = t();
+        bad.commercial_multiplier_bps = 9_000;
+        assert_eq!(validate_tariff(&bad), Err(Error::InvalidTariff));
+        let mut bad = t();
+        bad.due_days = 0;
+        assert_eq!(validate_tariff(&bad), Err(Error::InvalidTariff));
+        let mut bad = t();
+        bad.quorum_bps = 0;
+        assert_eq!(validate_tariff(&bad), Err(Error::InvalidTariff));
+    }
+}
