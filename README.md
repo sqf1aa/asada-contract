@@ -101,3 +101,64 @@ Todas las acciones importantes emiten **eventos** (`BillIssued`, `BillPaid`, `Se
 
 ---
 
+## 🚀 Cómo correrlo
+
+### Requisitos
+- Rust + target `wasm32v1-none` (`rustup target add wasm32v1-none`)
+- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) (versión 28 o superior)
+
+### Pruebas
+```bash
+cargo test
+```
+
+### Compilar
+```bash
+stellar contract build
+# → target/wasm32v1-none/release/asada.wasm
+```
+
+### Desplegar en testnet
+```bash
+stellar keys generate admin --network testnet --fund
+NATIVE=$(stellar contract id asset --asset native --network testnet)
+
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/asada.wasm \
+  --source admin --network testnet --alias asada -- \
+  --admin $(stellar keys address admin) \
+  --token $NATIVE \
+  --tariff '{"base_fee":"10000000","tier1_limit":15,"tier1_price":"500000","tier2_limit":40,"tier2_price":"1000000","tier3_price":"5000000","commercial_multiplier_bps":15000,"social_discount_bps":5000,"late_fee_bps":1000,"due_days":15,"emergency_limit":"1000000000","quorum_bps":3000}'
+```
+(Los montos están en stroops: 1 XLM = 10.000.000. Tarifa de ejemplo: cargo fijo de 1 XLM, 0,05 / 0,1 / 0,5 XLM por m³.)
+
+### Probarlo en testnet
+```bash
+stellar keys generate neighbor --network testnet --fund
+N=$(stellar keys address neighbor)
+ADMIN=$(stellar keys address admin)
+
+# Registrar abonado con lectura inicial de 100 m³
+stellar contract invoke --id asada --source admin --network testnet -- \
+  register_subscriber --account $N --meter_id MED-001 --category '"Residential"' --initial_reading 100
+
+# Dos meses de lecturas: 10 m³ (1,5 XLM) y 25 m³ (2,75 XLM)
+stellar contract invoke --id asada --source admin --network testnet -- \
+  record_reading --reader $ADMIN --account $N --period 202610 --reading 110
+stellar contract invoke --id asada --source admin --network testnet -- \
+  record_reading --reader $ADMIN --account $N --period 202611 --reading 135
+
+# El vecino paga los dos recibos de una sola vez
+stellar contract invoke --id asada --source neighbor --network testnet -- \
+  pay_bills --payer $N --account $N --periods '[202610,202611]'
+
+# Reporta una fuga
+stellar contract invoke --id asada --source neighbor --network testnet -- \
+  report_incident --reporter $N --kind '"Leak"' --description "Leak on main street"
+
+# Cualquiera puede ver las cuentas
+stellar contract invoke --id asada --network testnet --source neighbor -- get_stats
+```
+
+---
+
