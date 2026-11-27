@@ -430,3 +430,36 @@ impl AsadaContract {
         Ok(id)
     }
 
+    /// The board marks an incident as in progress.
+    pub fn start_incident(env: Env, id: u32) -> Result<(), Error> {
+        storage::require_admin(&env);
+        let mut inc = open_incident(&env, id)?;
+        inc.status = IncidentStatus::InProgress;
+        storage::save_incident(&env, &inc);
+        IncidentUpdated {
+            id,
+            status: inc.status,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// The board closes an incident with a public resolution note.
+    pub fn resolve_incident(env: Env, id: u32, note: String) -> Result<(), Error> {
+        storage::require_admin(&env);
+        if note.is_empty() {
+            return Err(Error::EmptyDescription);
+        }
+        let mut inc = open_incident(&env, id)?;
+        inc.status = IncidentStatus::Resolved;
+        inc.resolved_at = env.ledger().timestamp();
+        inc.resolution_note = note;
+        storage::save_incident(&env, &inc);
+        IncidentUpdated {
+            id,
+            status: inc.status,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
