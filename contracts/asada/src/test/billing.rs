@@ -114,3 +114,68 @@ fn pay_on_time_has_no_late_fee() {
     s.client.record_reading(&s.reader, &a, &202611, &10);
     s.advance_days(5);
 
+    assert_eq!(s.client.pay_bill(&a, &a, &202611), 2_000);
+    assert_eq!(s.token.balance(&a), 1_000_000 - 2_000);
+    assert_eq!(s.client.treasury_balance(), 2_000);
+
+    let bill = s.client.get_bill(&a, &202611);
+    assert!(bill.paid);
+    assert_eq!(bill.paid_by, Some(a.clone()));
+    let sub = s.client.get_subscriber(&a);
+    assert_eq!(sub.debt, 0);
+    assert_eq!(sub.unpaid_bills, 0);
+    assert_eq!(s.client.amount_due(&a, &202611), 0);
+}
+
+#[test]
+fn late_payment_adds_fee() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+    s.advance_days(16);
+
+    assert_eq!(s.client.amount_due(&a, &202611), 2_200);
+    assert_eq!(s.client.pay_bill(&a, &a, &202611), 2_200);
+    let stats = s.client.get_stats();
+    assert_eq!(stats.total_late_fees, 200);
+    assert_eq!(stats.total_collected, 2_200);
+    assert_eq!(stats.bills_paid, 1);
+}
+
+#[test]
+fn relative_can_pay_for_subscriber() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    let family = Address::generate(&s.env);
+    s.token_admin.mint(&family, &10_000);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+    s.client.pay_bill(&family, &a, &202611);
+    assert_eq!(s.token.balance(&family), 8_000);
+    assert_eq!(s.client.get_subscriber(&a).debt, 0);
+}
+
+#[test]
+fn cannot_pay_twice() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+    s.client.pay_bill(&a, &a, &202611);
+    assert_eq!(
+        s.client.try_pay_bill(&a, &a, &202611),
+        Err(Ok(Error::BillAlreadyPaid))
+    );
+    assert_eq!(
+        s.client.try_pay_bill(&a, &a, &202612),
+        Err(Ok(Error::BillNotFound))
+    );
+}
+
+#[test]
+fn pay_bills_in_batch() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202609, &10); // 2_000
+    s.client.record_reading(&s.reader, &a, &202610, &20); // 2_000
+    s.advance_days(20);
+    s.client.record_reading(&s.reader, &a, &202611, &30); // 2_000, not overdue
+
