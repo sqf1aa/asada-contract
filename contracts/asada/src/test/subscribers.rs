@@ -43,3 +43,22 @@ fn meter_ids_are_unique() {
     );
 }
 
+#[test]
+fn cannot_deactivate_with_debt() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+    assert_eq!(
+        s.client.try_deactivate_subscriber(&a),
+        Err(Ok(Error::HasPendingDebt))
+    );
+    s.client.pay_bill(&a, &a, &202611);
+    s.client.deactivate_subscriber(&a);
+    assert!(!s.client.get_subscriber(&a).active);
+    assert_eq!(s.client.active_subscriber_count(), 0);
+    assert_eq!(
+        s.client.try_deactivate_subscriber(&a),
+        Err(Ok(Error::SubscriberInactive))
+    );
+}
+
