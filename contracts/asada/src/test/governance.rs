@@ -1,0 +1,59 @@
+use super::*;
+use crate::{Error, ProposalStatus};
+
+#[test]
+fn proposal_approved_and_executed() {
+    let s = setup();
+    let v1 = s.subscriber("MED-001", Category::Residential);
+    let v2 = s.subscriber("MED-002", Category::Commercial);
+    let v3 = s.subscriber("MED-003", Category::Social);
+    s.fund_treasury(500_000);
+    let supplier = Address::generate(&s.env);
+
+    let id = s
+        .client
+        .create_proposal(&supplier, &200_000, &s.s("Buy a submersible pump"), &7);
+    let p = s.client.get_proposal(&id);
+    // 30% of 3 subscribers = 0.9 -> minimum 1 vote
+    assert_eq!(p.required_votes, 1);
+    assert_eq!(p.eligible_voters, 3);
+
+    s.client.vote(&v1, &id, &true);
+    s.client.vote(&v2, &id, &true);
+    s.client.vote(&v3, &id, &false);
+    assert!(s.client.has_voted(&id, &v1));
+
+    assert_eq!(
+        s.client.try_finalize_proposal(&id),
+        Err(Ok(Error::VotingStillOpen))
+    );
+    assert_eq!(
+        s.client.try_execute_proposal(&id),
+        Err(Ok(Error::ProposalNotApproved))
+    );
+
+    s.advance_days(8);
+    assert_eq!(s.client.finalize_proposal(&id), ProposalStatus::Approved);
+    s.client.execute_proposal(&id);
+    assert_eq!(s.token.balance(&supplier), 200_000);
+    assert_eq!(s.client.get_proposal(&id).status, ProposalStatus::Executed);
+    assert_eq!(s.client.treasury_balance(), 300_000);
+    assert_eq!(
+        s.client.try_execute_proposal(&id),
+        Err(Ok(Error::ProposalNotApproved))
+    );
+}
+
+#[test]
+fn proposal_rejected_by_majority() {
+    let s = setup();
+    let voters = s.subscribers(2);
+    let id = s
+        .client
+        .create_proposal(&s.admin, &1_000, &s.s("Board travel expenses"), &3);
+    s.client.vote(&voters.get(0).unwrap(), &id, &false);
+    s.client.vote(&voters.get(1).unwrap(), &id, &false);
+    s.advance_days(4);
+    assert_eq!(s.client.finalize_proposal(&id), ProposalStatus::Rejected);
+}
+
