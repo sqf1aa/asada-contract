@@ -347,3 +347,31 @@ impl AsadaContract {
         Ok(())
     }
 
+    // ------------------------------------------------------------------
+    // Service
+    // ------------------------------------------------------------------
+
+    /// Suspends service for a delinquent subscriber (2+ unpaid bills).
+    pub fn suspend_service(env: Env, account: Address) -> Result<(), Error> {
+        storage::require_admin(&env);
+        let mut sub = storage::subscriber(&env, &account)?;
+        if !sub.active {
+            return Err(Error::SubscriberInactive);
+        }
+        if sub.suspended {
+            return Err(Error::AlreadySuspended);
+        }
+        if sub.unpaid_bills < MAX_UNPAID_BILLS {
+            return Err(Error::NotEnoughUnpaidBills);
+        }
+        sub.suspended = true;
+        storage::save_subscriber(&env, &sub);
+        storage::decrement_active(&env);
+        ServiceSuspended {
+            account,
+            unpaid_bills: sub.unpaid_bills,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
