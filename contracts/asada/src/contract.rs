@@ -39,3 +39,29 @@ impl AsadaContract {
         storage::set_paused(&env, false);
     }
 
+    // ------------------------------------------------------------------
+    // Administration
+    // ------------------------------------------------------------------
+
+    /// Step 1 of the admin handover: the current board nominates a new admin.
+    pub fn propose_admin(env: Env, new_admin: Address) {
+        let current = storage::require_admin(&env);
+        storage::set_pending_admin(&env, &new_admin);
+        AdminTransferProposed {
+            current,
+            pending: new_admin,
+        }
+        .publish(&env);
+    }
+
+    /// Step 2 of the admin handover: the nominee accepts. Prevents handing the
+    /// contract to a mistyped or inaccessible address.
+    pub fn accept_admin(env: Env) -> Result<(), Error> {
+        let pending = storage::pending_admin(&env).ok_or(Error::NoPendingAdmin)?;
+        pending.require_auth();
+        storage::set_admin(&env, &pending);
+        storage::clear_pending_admin(&env);
+        AdminTransferred { new_admin: pending }.publish(&env);
+        Ok(())
+    }
+
