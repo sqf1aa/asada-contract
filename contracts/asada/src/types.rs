@@ -12,3 +12,34 @@ pub enum Category {
     Social,
 }
 
+/// ASADA tariff. All amounts are in the token's smallest unit
+/// (e.g. stroops when the token is XLM: 1 XLM = 10_000_000 stroops).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Tariff {
+    /// Fixed monthly charge (service availability).
+    pub base_fee: i128,
+    /// Upper limit of block 1 in m³ (e.g. 15 m³).
+    pub tier1_limit: u32,
+    /// Price per m³ in block 1 (basic consumption).
+    pub tier1_price: i128,
+    /// Upper limit of block 2 in m³ (e.g. 40 m³).
+    pub tier2_limit: u32,
+    /// Price per m³ in block 2.
+    pub tier2_price: i128,
+    /// Price per m³ above block 2 (discourages waste).
+    pub tier3_price: i128,
+    /// Commercial multiplier in bps (15_000 = 1.5x).
+    pub commercial_multiplier_bps: u32,
+    /// Social tariff discount in bps (5_000 = 50%).
+    pub social_discount_bps: u32,
+    /// Late fee in bps (1_000 = 10%).
+    pub late_fee_bps: u32,
+    /// Days to pay a bill before the late fee applies.
+    pub due_days: u64,
+    /// Max amount the board can spend per incident without a vote.
+    pub emergency_limit: i128,
+    /// Minimum share of active subscribers that must vote (bps).
+    pub quorum_bps: u32,
+}
+
