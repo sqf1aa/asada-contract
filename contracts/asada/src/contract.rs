@@ -587,3 +587,43 @@ impl AsadaContract {
         }
         storage::write(&env, &vote_key, &support);
 
+        if support {
+            p.votes_for += 1;
+        } else {
+            p.votes_against += 1;
+        }
+        storage::save_proposal(&env, &p);
+        VoteCast {
+            id: proposal_id,
+            voter,
+            support,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Closes voting after the deadline. Anyone can call it.
+    /// Approved if quorum is reached and votes for exceed votes against.
+    pub fn finalize_proposal(env: Env, proposal_id: u32) -> Result<ProposalStatus, Error> {
+        let mut p = storage::proposal(&env, proposal_id)?;
+        if p.status != ProposalStatus::Active {
+            return Err(Error::ProposalNotActive);
+        }
+        if env.ledger().timestamp() <= p.deadline {
+            return Err(Error::VotingStillOpen);
+        }
+        let turnout = p.votes_for + p.votes_against;
+        p.status = if turnout >= p.required_votes && p.votes_for > p.votes_against {
+            ProposalStatus::Approved
+        } else {
+            ProposalStatus::Rejected
+        };
+        storage::save_proposal(&env, &p);
+        ProposalFinalized {
+            id: proposal_id,
+            status: p.status,
+        }
+        .publish(&env);
+        Ok(p.status)
+    }
+
