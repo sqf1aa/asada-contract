@@ -59,3 +59,49 @@ pub struct SubscriberRegistered {
     pub category: Category,
 }
 
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CategoryChanged {
+    #[topic]
+    pub account: Address,
+    pub category: Category,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SubscriberDeactivated {
+    #[topic]
+    pub account: Address,
+}
+
+// --- Billing ---
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BillIssued {
+    #[topic]
+    pub account: Address,
+    pub period: u32,
+    pub consumption: u32,
+    pub amount: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BillPaid {
+    #[topic]
+    pub account: Address,
+    pub period: u32,
+    pub amount: i128,
+    pub late_fee: i128,
+    pub payer: Address,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DonationReceived {
+    #[topic]
+    pub donor: Address,
+    pub amount: i128,
+}
+
