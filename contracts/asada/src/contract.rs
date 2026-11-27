@@ -142,3 +142,43 @@ impl AsadaContract {
             return Err(Error::MeterAlreadyRegistered);
         }
 
+        let index = storage::counter(&env, &DataKey::SubscriberCount);
+        let sub = Subscriber {
+            account: account.clone(),
+            meter_id: meter_id.clone(),
+            category,
+            index,
+            last_reading: initial_reading,
+            last_period: 0,
+            bill_count: 0,
+            unpaid_bills: 0,
+            debt: 0,
+            active: true,
+            suspended: false,
+            registered_at: env.ledger().timestamp(),
+        };
+        storage::save_subscriber(&env, &sub);
+        storage::write(&env, &meter_key, &account);
+        storage::write(&env, &DataKey::SubscriberAt(index), &account);
+        storage::set_counter(&env, &DataKey::SubscriberCount, index + 1);
+        storage::increment_active(&env);
+
+        SubscriberRegistered {
+            account,
+            meter_id,
+            category,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Changes a subscriber's tariff category (e.g. moves to social tariff).
+    pub fn update_category(env: Env, account: Address, category: Category) -> Result<(), Error> {
+        storage::require_admin(&env);
+        let mut sub = storage::subscriber(&env, &account)?;
+        sub.category = category;
+        storage::save_subscriber(&env, &sub);
+        CategoryChanged { account, category }.publish(&env);
+        Ok(())
+    }
+
