@@ -32,3 +32,39 @@ fn invalid_tariff_is_rejected() {
     );
 }
 
+#[test]
+#[should_panic(expected = "Error(Contract, #305)")]
+fn constructor_rejects_invalid_tariff() {
+    let env = Env::default();
+    let mut bad = tariff();
+    bad.late_fee_bps = 20_000;
+    env.register(
+        AsadaContract,
+        (Address::generate(&env), Address::generate(&env), bad),
+    );
+}
+
+#[test]
+fn admin_can_update_tariff() {
+    let s = setup();
+    let mut t = tariff();
+    t.base_fee = 2_000;
+    s.client.update_tariff(&t);
+    assert_eq!(s.client.get_tariff().base_fee, 2_000);
+    assert_eq!(s.client.quote(&Category::Residential, &0), 2_000);
+}
+
+#[test]
+fn tariff_change_is_not_retroactive_for_late_fees() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+
+    let mut t = tariff();
+    t.late_fee_bps = 5_000; // 50%
+    s.client.update_tariff(&t);
+
+    s.advance_days(16);
+    // Bill keeps the 10% late fee it was issued with
+    assert_eq!(s.client.amount_due(&a, &202611), 2_200);
+}
