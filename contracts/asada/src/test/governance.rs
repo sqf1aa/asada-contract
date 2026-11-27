@@ -57,3 +57,42 @@ fn proposal_rejected_by_majority() {
     assert_eq!(s.client.finalize_proposal(&id), ProposalStatus::Rejected);
 }
 
+#[test]
+fn tie_is_rejected() {
+    let s = setup();
+    let voters = s.subscribers(2);
+    let id = s
+        .client
+        .create_proposal(&s.admin, &1_000, &s.s("Fence"), &3);
+    s.client.vote(&voters.get(0).unwrap(), &id, &true);
+    s.client.vote(&voters.get(1).unwrap(), &id, &false);
+    s.advance_days(4);
+    assert_eq!(s.client.finalize_proposal(&id), ProposalStatus::Rejected);
+}
+
+#[test]
+fn proposal_rejected_without_quorum() {
+    let s = setup();
+    let voters = s.subscribers(10);
+    let id = s
+        .client
+        .create_proposal(&s.admin, &1_000, &s.s("Chlorine"), &3);
+    // 30% of 10 = 3 required votes; only 2 vote
+    assert_eq!(s.client.get_proposal(&id).required_votes, 3);
+    s.client.vote(&voters.get(0).unwrap(), &id, &true);
+    s.client.vote(&voters.get(1).unwrap(), &id, &true);
+    s.advance_days(4);
+    assert_eq!(s.client.finalize_proposal(&id), ProposalStatus::Rejected);
+}
+
+#[test]
+fn voting_rules_are_enforced() {
+    let s = setup();
+    let v1 = s.subscriber("MED-001", Category::Residential);
+    let delinquent = s.subscriber("MED-002", Category::Residential);
+    s.client
+        .record_reading(&s.reader, &delinquent, &202610, &10);
+    s.client
+        .record_reading(&s.reader, &delinquent, &202611, &20);
+    s.client.suspend_service(&delinquent);
+
