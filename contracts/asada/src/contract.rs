@@ -182,3 +182,24 @@ impl AsadaContract {
         Ok(())
     }
 
+    /// Deactivates a subscriber (only without debt) and frees the meter id so it
+    /// can be assigned to a new owner (e.g. when a house is sold).
+    pub fn deactivate_subscriber(env: Env, account: Address) -> Result<(), Error> {
+        storage::require_admin(&env);
+        let mut sub = storage::subscriber(&env, &account)?;
+        if !sub.active {
+            return Err(Error::SubscriberInactive);
+        }
+        if sub.debt > 0 {
+            return Err(Error::HasPendingDebt);
+        }
+        sub.active = false;
+        storage::save_subscriber(&env, &sub);
+        storage::remove(&env, &DataKey::Meter(sub.meter_id.clone()));
+        if !sub.suspended {
+            storage::decrement_active(&env);
+        }
+        SubscriberDeactivated { account }.publish(&env);
+        Ok(())
+    }
+
