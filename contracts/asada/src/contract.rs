@@ -118,3 +118,27 @@ impl AsadaContract {
         .publish(&env);
     }
 
+    // ------------------------------------------------------------------
+    // Subscribers
+    // ------------------------------------------------------------------
+
+    /// Registers a new subscriber with a unique meter id and initial reading.
+    pub fn register_subscriber(
+        env: Env,
+        account: Address,
+        meter_id: String,
+        category: Category,
+        initial_reading: u32,
+    ) -> Result<(), Error> {
+        storage::require_admin(&env);
+        if storage::has(&env, &DataKey::Subscriber(account.clone())) {
+            return Err(Error::SubscriberAlreadyExists);
+        }
+        if meter_id.is_empty() {
+            return Err(Error::EmptyMeterId);
+        }
+        let meter_key = DataKey::Meter(meter_id.clone());
+        if storage::has(&env, &meter_key) {
+            return Err(Error::MeterAlreadyRegistered);
+        }
+
