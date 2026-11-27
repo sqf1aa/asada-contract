@@ -521,3 +521,48 @@ impl AsadaContract {
         let quorum = storage::tariff(&env).quorum_bps;
         let required = ((active as u64 * quorum as u64) / tariff::BPS as u64).max(1) as u32;
 
+        let id = storage::next_id(&env, &DataKey::ProposalCount)?;
+        let now = env.ledger().timestamp();
+        storage::save_proposal(
+            &env,
+            &Proposal {
+                id,
+                proposer,
+                recipient: recipient.clone(),
+                amount,
+                description,
+                votes_for: 0,
+                votes_against: 0,
+                required_votes: required,
+                eligible_voters: storage::counter(&env, &DataKey::SubscriberCount),
+                created_at: now,
+                deadline: now + duration_days * DAY,
+                status: ProposalStatus::Active,
+            },
+        );
+        ProposalCreated {
+            id,
+            amount,
+            recipient,
+        }
+        .publish(&env);
+        Ok(id)
+    }
+
+    /// The board withdraws an active proposal.
+    pub fn cancel_proposal(env: Env, proposal_id: u32) -> Result<(), Error> {
+        storage::require_admin(&env);
+        let mut p = storage::proposal(&env, proposal_id)?;
+        if p.status != ProposalStatus::Active {
+            return Err(Error::ProposalNotActive);
+        }
+        p.status = ProposalStatus::Cancelled;
+        storage::save_proposal(&env, &p);
+        ProposalFinalized {
+            id: proposal_id,
+            status: p.status,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
