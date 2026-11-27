@@ -81,3 +81,23 @@ Todas las acciones importantes emiten **eventos** (`BillIssued`, `BillPaid`, `Se
 
 ---
 
+## 🛡️ Decisiones técnicas
+
+| Decisión | Por qué |
+|---|---|
+| **Errores tipados** (`Result<_, Error>` con códigos agrupados 1xx–7xx) | El cliente recibe un error claro (`#203 MeterAlreadyRegistered`) en vez de un panic genérico. |
+| **Módulos separados** (`contract`, `storage`, `tariff`, `types`, `events`, `errors`) | Cada archivo tiene una sola responsabilidad. `tariff.rs` es matemática pura y tiene sus propias pruebas unitarias. |
+| **Almacenamiento acotado y paginado** | Las listas se guardan como entradas indexadas (`SubscriberAt(i)`, `BillPeriodAt(cuenta, i)`) y no como un `Vec` que crece sin límite. Las consultas se paginan (máximo 50 por página). |
+| **TTL** | Las entradas se extienden al leerlas o escribirlas, para que los datos no expiren mientras se usen. |
+| **Admin en dos pasos** (`propose_admin` → `accept_admin`) | Evita entregar el contrato a una dirección mal escrita. |
+| **Pausa de emergencia** | Congela los movimientos de dinero si se detecta un problema. Las lecturas siguen funcionando. |
+| **Contrato actualizable** (`upgrade`) | Permite corregir errores sin perder los datos ni cambiar la dirección. |
+| **Aritmética verificada** (`checked_*` → `Error::Overflow`) | Ningún monto puede desbordarse en silencio. |
+| **Checks → effects → interactions** | El estado se actualiza antes de transferir tokens. |
+| **Snapshot de votantes** | Solo votan los abonados registrados antes de crear la propuesta, así nadie puede crear cuentas a mitad de la votación para inclinarla. |
+| **Mora congelada en el recibo** | Si cambia la tarifa, los recibos ya emitidos mantienen sus condiciones. |
+| **Medidores únicos** | Un medidor no puede estar en dos cuentas. Se libera al dar de baja al abonado, por ejemplo cuando se vende una casa. |
+| **Pago en lote** (`pay_bills`, máximo 12) | Paga varios recibos con una sola transferencia. Es atómico: si uno falla, no se paga ninguno. |
+
+---
+
