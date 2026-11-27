@@ -75,3 +75,26 @@ pub fn remove(env: &Env, key: &DataKey) {
     env.storage().persistent().remove(key);
 }
 
+fn extend(env: &Env, key: &DataKey) {
+    env.storage()
+        .persistent()
+        .extend_ttl(key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_TTL_EXTEND);
+}
+
+fn get_instance<V: TryFromVal<Env, Val>>(env: &Env, key: &DataKey) -> Option<V> {
+    env.storage().instance().get(key)
+}
+
+fn set_instance<V: IntoVal<Env, Val>>(env: &Env, key: &DataKey, value: &V) {
+    env.storage().instance().set(key, value);
+    extend_instance(env);
+}
+
+// ---------------------------------------------------------------------------
+// Config
+// ---------------------------------------------------------------------------
+
+pub fn admin(env: &Env) -> Address {
+    get_instance(env, &DataKey::Admin).unwrap()
+}
+
