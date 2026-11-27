@@ -758,3 +758,32 @@ impl AsadaContract {
         storage::counter(&env, &DataKey::ProposalCount)
     }
 
+    pub fn has_voted(env: Env, proposal_id: u32, voter: Address) -> bool {
+        storage::has(&env, &DataKey::Vote(proposal_id, voter))
+    }
+
+    /// Current community fund balance.
+    pub fn treasury_balance(env: Env) -> i128 {
+        token_client(&env).balance(&env.current_contract_address())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Internal helpers
+// ---------------------------------------------------------------------------
+
+fn token_client(env: &Env) -> token::Client<'_> {
+    token::Client::new(env, &storage::token(env))
+}
+
+/// Marks a bill as paid and updates the subscriber and stats.
+/// Does not move tokens: callers transfer once after all effects are recorded.
+fn settle_bill(env: &Env, payer: &Address, account: &Address, period: u32) -> Result<i128, Error> {
+    let mut bill = storage::bill(env, account, period)?;
+    if bill.paid {
+        return Err(Error::BillAlreadyPaid);
+    }
+    let now = env.ledger().timestamp();
+    let fee = tariff::late_fee(bill.amount, bill.late_fee_bps, bill.due_at, now)?;
+    let total = bill.amount.checked_add(fee).ok_or(Error::Overflow)?;
+
