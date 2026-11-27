@@ -36,3 +36,42 @@ fn admin_actions_require_admin_signature() {
     );
 }
 
+#[test]
+#[should_panic(expected = "Error(Auth, InvalidAction)")]
+fn non_admin_cannot_add_reader() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let token = Address::generate(&env);
+    let id = env.register(AsadaContract, (admin, token, tariff()));
+    let client = AsadaContractClient::new(&env, &id);
+    // No auths mocked: the admin did not sign
+    client.add_reader(&Address::generate(&env));
+}
+
+#[test]
+fn two_step_admin_transfer() {
+    let s = setup();
+    let new_admin = Address::generate(&s.env);
+    assert_eq!(s.client.try_accept_admin(), Err(Ok(Error::NoPendingAdmin)));
+
+    s.client.propose_admin(&new_admin);
+    assert_eq!(s.client.get_pending_admin(), Some(new_admin.clone()));
+    // Still the old admin until accepted
+    assert_eq!(s.client.get_admin(), s.admin);
+
+    s.client.accept_admin();
+    assert_eq!(s.client.get_admin(), new_admin);
+    assert_eq!(s.client.get_pending_admin(), None);
+}
+
+#[test]
+fn reader_management() {
+    let s = setup();
+    let r = Address::generate(&s.env);
+    assert!(!s.client.is_reader(&r));
+    s.client.add_reader(&r);
+    assert!(s.client.is_reader(&r));
+    s.client.remove_reader(&r);
+    assert!(!s.client.is_reader(&r));
+}
+
