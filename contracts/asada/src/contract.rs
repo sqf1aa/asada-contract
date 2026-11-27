@@ -375,3 +375,20 @@ impl AsadaContract {
         Ok(())
     }
 
+    /// Reconnects service once the subscriber is fully paid up.
+    pub fn reconnect_service(env: Env, account: Address) -> Result<(), Error> {
+        storage::require_admin(&env);
+        let mut sub = storage::subscriber(&env, &account)?;
+        if !sub.suspended {
+            return Err(Error::NotSuspended);
+        }
+        if sub.unpaid_bills > 0 {
+            return Err(Error::HasPendingDebt);
+        }
+        sub.suspended = false;
+        storage::save_subscriber(&env, &sub);
+        storage::increment_active(&env);
+        ServiceReconnected { account }.publish(&env);
+        Ok(())
+    }
+
