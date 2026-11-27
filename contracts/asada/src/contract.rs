@@ -787,3 +787,42 @@ fn settle_bill(env: &Env, payer: &Address, account: &Address, period: u32) -> Re
     let fee = tariff::late_fee(bill.amount, bill.late_fee_bps, bill.due_at, now)?;
     let total = bill.amount.checked_add(fee).ok_or(Error::Overflow)?;
 
+    bill.paid = true;
+    bill.paid_amount = total;
+    bill.paid_at = now;
+    bill.paid_by = Some(payer.clone());
+    storage::save_bill(env, &bill);
+
+    let mut sub = storage::subscriber(env, account)?;
+    sub.unpaid_bills -= 1;
+    sub.debt -= bill.amount;
+    storage::save_subscriber(env, &sub);
+
+    let mut stats = storage::stats(env);
+    stats.total_collected = stats
+        .total_collected
+        .checked_add(total)
+        .ok_or(Error::Overflow)?;
+    stats.total_late_fees = stats
+        .total_late_fees
+        .checked_add(fee)
+        .ok_or(Error::Overflow)?;
+    stats.bills_paid += 1;
+    storage::set_stats(env, &stats);
+
+    BillPaid {
+        account: account.clone(),
+        period,
+        amount: total,
+        late_fee: fee,
+        payer: payer.clone(),
+    }
+    .publish(env);
+    Ok(total)
+}
+
+/// Transfers tokens from a payer into the community fund.
+fn collect(env: &Env, payer: &Address, amount: i128) {
+    token_client(env).transfer(payer, env.current_contract_address(), &amount);
+}
+
