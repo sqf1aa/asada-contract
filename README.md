@@ -214,3 +214,8 @@ test result: ok. 59 passed; 0 failed
         └── test/                 # pruebas de integración por módulo
 ```
 
+## 🔮 Mejoras futuras
+- Pagar en USDC o CRC tokenizado en vez de XLM.
+- Frontend para que los vecinos vean las cuentas desde el celular.
+- Lecturas automáticas con medidores IoT.
+- Multifirma para la junta directiva (presidente + tesorero).
