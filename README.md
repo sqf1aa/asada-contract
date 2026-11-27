@@ -21,3 +21,21 @@ Contrato inteligente en **Stellar (Soroban)** para que las ASADAS de Costa Rica 
 
 **¿A quién afecta?** A doña María, que paga su recibo puntualmente y quiere saber si el dinero sirvió para arreglar la tubería rota frente a la escuela.
 
+## 💡 La solución
+
+Un contrato inteligente que actúa como el **libro de cuentas público** de la ASADA:
+
+| Problema | Cómo lo resuelve el contrato |
+|---|---|
+| Cobros poco claros | La tarifa por bloques está **en el contrato**. Cualquiera puede simularla con `quote`. |
+| Fondos opacos | Cada pago, donación y gasto queda en la blockchain. `get_stats` muestra lo facturado, lo recaudado, lo donado y lo gastado. |
+| Gastos sin control | Los gastos grandes pasan por una **votación de los abonados** con quórum. |
+| Emergencias | La junta puede gastar sin votación, pero **con un tope** y ligado a un incidente reportado. |
+| Favoritismo en los cortes | Solo se puede suspender a quien tenga **2 o más recibos sin pagar**, y solo se reconecta cuando está al día. |
+| Fugas ignoradas | Los reportes son públicos y tienen estado (`Open → InProgress → Resolved`) con nota de resolución. |
+
+### ¿Por qué elegí este problema?
+El agua es un servicio básico y las ASADAS dependen de la **confianza de la comunidad**. Cuando esa confianza se pierde, la gente deja de pagar y el acueducto se deteriora. Una blockchain pública como Stellar es ideal para esto: las transacciones son baratas, rápidas y **cualquier vecino puede verificar** las cuentas sin tener que confiar en nadie.
+
+---
+
