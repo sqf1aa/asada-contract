@@ -222,3 +222,85 @@ impl AsadaContract {
         }
         tariff::validate_period(period)?;
 
+        let mut sub = storage::subscriber(&env, &account)?;
+        if !sub.active {
+            return Err(Error::SubscriberInactive);
+        }
+        if period <= sub.last_period {
+            return Err(Error::InvalidPeriod);
+        }
+        if storage::has(&env, &DataKey::Bill(account.clone(), period)) {
+            return Err(Error::BillAlreadyExists);
+        }
+        if reading < sub.last_reading {
+            return Err(Error::InvalidReading);
+        }
+
+        let t = storage::tariff(&env);
+        let consumption = reading - sub.last_reading;
+        let amount = tariff::bill_amount(&t, sub.category, consumption)?;
+        let now = env.ledger().timestamp();
+
+        let bill = Bill {
+            account: account.clone(),
+            period,
+            previous_reading: sub.last_reading,
+            current_reading: reading,
+            consumption,
+            amount,
+            late_fee_bps: t.late_fee_bps,
+            issued_at: now,
+            due_at: now + t.due_days * DAY,
+            paid: false,
+            paid_amount: 0,
+            paid_at: 0,
+            paid_by: None,
+        };
+        storage::save_bill(&env, &bill);
+        storage::write(
+            &env,
+            &DataKey::BillPeriodAt(account.clone(), sub.bill_count),
+            &period,
+        );
+
+        sub.last_reading = reading;
+        sub.last_period = period;
+        sub.bill_count += 1;
+        sub.unpaid_bills += 1;
+        sub.debt = sub.debt.checked_add(amount).ok_or(Error::Overflow)?;
+        storage::save_subscriber(&env, &sub);
+
+        let mut stats = storage::stats(&env);
+        stats.total_billed = stats
+            .total_billed
+            .checked_add(amount)
+            .ok_or(Error::Overflow)?;
+        stats.total_consumption_m3 += consumption as u64;
+        stats.bills_issued += 1;
+        storage::set_stats(&env, &stats);
+
+        BillIssued {
+            account,
+            period,
+            consumption,
+            amount,
+        }
+        .publish(&env);
+        Ok(amount)
+    }
+
+    /// Pays a bill. Anyone can pay on behalf of a subscriber (e.g. a relative).
+    /// Overdue bills include the late fee. Returns the total paid.
+    pub fn pay_bill(
+        env: Env,
+        payer: Address,
+        account: Address,
+        period: u32,
+    ) -> Result<i128, Error> {
+        payer.require_auth();
+        storage::require_not_paused(&env)?;
+        let total = settle_bill(&env, &payer, &account, period)?;
+        collect(&env, &payer, total);
+        Ok(total)
+    }
+
