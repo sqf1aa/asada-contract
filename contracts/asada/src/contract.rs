@@ -65,3 +65,21 @@ impl AsadaContract {
         Ok(())
     }
 
+    /// Emergency stop for all token movements (payments, donations, expenses).
+    pub fn set_paused(env: Env, paused: bool) {
+        storage::require_admin(&env);
+        storage::set_paused(&env, paused);
+        PauseChanged { paused }.publish(&env);
+    }
+
+    /// Replaces the contract code while keeping its storage and address.
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        storage::require_admin(&env);
+        env.deployer()
+            .update_current_contract(ContractExecutable::Wasm(new_wasm_hash.clone()));
+        Upgraded {
+            wasm_hash: new_wasm_hash,
+        }
+        .publish(&env);
+    }
+
