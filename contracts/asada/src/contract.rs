@@ -392,3 +392,41 @@ impl AsadaContract {
         Ok(())
     }
 
+    // ------------------------------------------------------------------
+    // Incidents
+    // ------------------------------------------------------------------
+
+    /// Any active subscriber can report a leak, outage or water quality issue.
+    pub fn report_incident(
+        env: Env,
+        reporter: Address,
+        kind: IncidentKind,
+        description: String,
+    ) -> Result<u32, Error> {
+        reporter.require_auth();
+        let sub = storage::subscriber(&env, &reporter)?;
+        if !sub.active {
+            return Err(Error::SubscriberInactive);
+        }
+        if description.is_empty() {
+            return Err(Error::EmptyDescription);
+        }
+        let id = storage::next_id(&env, &DataKey::IncidentCount)?;
+        storage::save_incident(
+            &env,
+            &Incident {
+                id,
+                reporter: reporter.clone(),
+                kind,
+                description,
+                status: IncidentStatus::Open,
+                created_at: env.ledger().timestamp(),
+                resolved_at: 0,
+                resolution_note: String::from_str(&env, ""),
+                spent: 0,
+            },
+        );
+        IncidentReported { id, kind, reporter }.publish(&env);
+        Ok(id)
+    }
+
