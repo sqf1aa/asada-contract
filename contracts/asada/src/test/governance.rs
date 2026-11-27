@@ -139,3 +139,63 @@ fn subscribers_registered_after_proposal_cannot_vote() {
     );
 }
 
+#[test]
+fn admin_can_cancel_active_proposal() {
+    let s = setup();
+    let v = s.subscriber("MED-001", Category::Residential);
+    let id = s
+        .client
+        .create_proposal(&s.admin, &1_000, &s.s("Paint"), &5);
+    s.client.cancel_proposal(&id);
+    assert_eq!(s.client.get_proposal(&id).status, ProposalStatus::Cancelled);
+    assert_eq!(
+        s.client.try_vote(&v, &id, &true),
+        Err(Ok(Error::ProposalNotActive))
+    );
+    assert_eq!(
+        s.client.try_cancel_proposal(&id),
+        Err(Ok(Error::ProposalNotActive))
+    );
+}
+
+#[test]
+fn approved_proposal_fails_without_funds() {
+    let s = setup();
+    let v1 = s.subscriber("MED-001", Category::Residential);
+    let id = s
+        .client
+        .create_proposal(&s.admin, &1_000_000, &s.s("New water tank"), &1);
+    s.client.vote(&v1, &id, &true);
+    s.advance_days(2);
+    s.client.finalize_proposal(&id);
+    assert_eq!(
+        s.client.try_execute_proposal(&id),
+        Err(Ok(Error::InsufficientFunds))
+    );
+    // State rolled back: still approved, can be executed once funded
+    assert_eq!(s.client.get_proposal(&id).status, ProposalStatus::Approved);
+    s.fund_treasury(1_000_000);
+    s.client.execute_proposal(&id);
+}
+
+#[test]
+fn invalid_proposals_are_rejected() {
+    let s = setup();
+    assert_eq!(
+        s.client.try_create_proposal(&s.admin, &0, &s.s("x"), &3),
+        Err(Ok(Error::InvalidAmount))
+    );
+    assert_eq!(
+        s.client.try_create_proposal(&s.admin, &10, &s.s(""), &3),
+        Err(Ok(Error::EmptyDescription))
+    );
+    assert_eq!(
+        s.client.try_create_proposal(&s.admin, &10, &s.s("x"), &0),
+        Err(Ok(Error::InvalidDuration))
+    );
+    assert_eq!(
+        s.client.try_create_proposal(&s.admin, &10, &s.s("x"), &61),
+        Err(Ok(Error::InvalidDuration))
+    );
+    assert_eq!(s.client.proposal_count(), 0);
+}
