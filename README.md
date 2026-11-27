@@ -197,3 +197,20 @@ test result: ok. 59 passed; 0 failed
 
 ---
 
+## 📁 Estructura
+```
+.
+├── Cargo.toml                    # workspace
+└── contracts/asada
+    ├── Cargo.toml
+    └── src
+        ├── lib.rs                # módulos y exports
+        ├── contract.rs           # funciones públicas del contrato
+        ├── storage.rs            # claves, TTL y accesores
+        ├── tariff.rs             # matemática pura de la tarifa
+        ├── types.rs              # structs y enums públicos
+        ├── events.rs             # eventos
+        ├── errors.rs             # códigos de error
+        └── test/                 # pruebas de integración por módulo
+```
+
