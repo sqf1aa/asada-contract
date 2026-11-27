@@ -126,3 +126,35 @@ pub enum ProposalStatus {
     Cancelled,
 }
 
+/// Community fund spending proposal (e.g. buying pipes, chlorine, a pump).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Proposal {
+    pub id: u32,
+    pub proposer: Address,
+    pub recipient: Address,
+    pub amount: i128,
+    pub description: String,
+    pub votes_for: u32,
+    pub votes_against: u32,
+    pub required_votes: u32,
+    /// Only subscribers with `index < eligible_voters` can vote (snapshot at creation).
+    pub eligible_voters: u32,
+    pub created_at: u64,
+    pub deadline: u64,
+    pub status: ProposalStatus,
+}
+
+/// Public ASADA statistics.
+#[contracttype]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Stats {
+    pub total_billed: i128,
+    pub total_collected: i128,
+    pub total_late_fees: i128,
+    pub total_donations: i128,
+    pub total_spent: i128,
+    pub total_consumption_m3: u64,
+    pub bills_issued: u32,
+    pub bills_paid: u32,
+}
