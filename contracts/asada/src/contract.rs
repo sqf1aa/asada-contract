@@ -722,3 +722,39 @@ impl AsadaContract {
         }))
     }
 
+    /// Amount due today for a bill (includes the late fee if overdue).
+    pub fn amount_due(env: Env, account: Address, period: u32) -> Result<i128, Error> {
+        let bill = storage::bill(&env, &account, period)?;
+        if bill.paid {
+            return Ok(0);
+        }
+        let fee = tariff::late_fee(
+            bill.amount,
+            bill.late_fee_bps,
+            bill.due_at,
+            env.ledger().timestamp(),
+        )?;
+        bill.amount.checked_add(fee).ok_or(Error::Overflow)
+    }
+
+    /// Quotes what a subscriber of a category would pay for a given consumption.
+    pub fn quote(env: Env, category: Category, consumption: u32) -> Result<i128, Error> {
+        tariff::bill_amount(&storage::tariff(&env), category, consumption)
+    }
+
+    pub fn get_incident(env: Env, id: u32) -> Result<Incident, Error> {
+        storage::incident(&env, id)
+    }
+
+    pub fn incident_count(env: Env) -> u32 {
+        storage::counter(&env, &DataKey::IncidentCount)
+    }
+
+    pub fn get_proposal(env: Env, id: u32) -> Result<Proposal, Error> {
+        storage::proposal(&env, id)
+    }
+
+    pub fn proposal_count(env: Env) -> u32 {
+        storage::counter(&env, &DataKey::ProposalCount)
+    }
+
