@@ -36,3 +36,43 @@ fn consecutive_readings_use_difference() {
     assert_eq!(s.client.get_bill(&a, &202611).consumption, 10);
 }
 
+#[test]
+fn bill_periods_are_listed_in_order() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202609, &5);
+    s.client.record_reading(&s.reader, &a, &202610, &10);
+    s.client.record_reading(&s.reader, &a, &202611, &15);
+    let periods = s.client.list_bill_periods(&a, &0, &10);
+    assert_eq!(periods.len(), 3);
+    assert_eq!(periods.get(0).unwrap(), 202609);
+    assert_eq!(periods.get(2).unwrap(), 202611);
+    assert_eq!(s.client.list_bill_periods(&a, &2, &10).len(), 1);
+}
+
+#[test]
+fn reading_lower_than_previous_fails() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202610, &20);
+    assert_eq!(
+        s.client.try_record_reading(&s.reader, &a, &202611, &15),
+        Err(Ok(Error::InvalidReading))
+    );
+}
+
+#[test]
+fn period_must_increase_and_be_valid() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+    assert_eq!(
+        s.client.try_record_reading(&s.reader, &a, &202611, &20),
+        Err(Ok(Error::InvalidPeriod))
+    );
+    assert_eq!(
+        s.client.try_record_reading(&s.reader, &a, &202613, &20),
+        Err(Ok(Error::InvalidPeriod))
+    );
+}
+
