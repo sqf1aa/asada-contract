@@ -98,3 +98,51 @@ pub fn admin(env: &Env) -> Address {
     get_instance(env, &DataKey::Admin).unwrap()
 }
 
+pub fn set_admin(env: &Env, admin: &Address) {
+    set_instance(env, &DataKey::Admin, admin);
+}
+
+/// Loads the admin and requires its signature.
+pub fn require_admin(env: &Env) -> Address {
+    let admin = admin(env);
+    admin.require_auth();
+    extend_instance(env);
+    admin
+}
+
+pub fn pending_admin(env: &Env) -> Option<Address> {
+    get_instance(env, &DataKey::PendingAdmin)
+}
+
+pub fn set_pending_admin(env: &Env, admin: &Address) {
+    set_instance(env, &DataKey::PendingAdmin, admin);
+}
+
+pub fn clear_pending_admin(env: &Env) {
+    env.storage().instance().remove(&DataKey::PendingAdmin);
+}
+
+pub fn token(env: &Env) -> Address {
+    get_instance(env, &DataKey::Token).unwrap()
+}
+
+pub fn set_token(env: &Env, token: &Address) {
+    set_instance(env, &DataKey::Token, token);
+}
+
+pub fn tariff(env: &Env) -> Tariff {
+    get_instance(env, &DataKey::Tariff).unwrap()
+}
+
+pub fn set_tariff(env: &Env, tariff: &Tariff) {
+    set_instance(env, &DataKey::Tariff, tariff);
+}
+
+pub fn stats(env: &Env) -> Stats {
+    get_instance(env, &DataKey::Stats).unwrap_or_default()
+}
+
+pub fn set_stats(env: &Env, stats: &Stats) {
+    set_instance(env, &DataKey::Stats, stats);
+}
+
