@@ -672,3 +672,28 @@ impl AsadaContract {
         storage::stats(&env)
     }
 
+    pub fn is_paused(env: Env) -> bool {
+        storage::is_paused(&env)
+    }
+
+    pub fn is_reader(env: Env, reader: Address) -> bool {
+        storage::is_reader(&env, &reader)
+    }
+
+    pub fn get_subscriber(env: Env, account: Address) -> Result<Subscriber, Error> {
+        storage::subscriber(&env, &account)
+    }
+
+    /// Looks up the current owner of a meter.
+    pub fn subscriber_by_meter(env: Env, meter_id: String) -> Result<Address, Error> {
+        storage::read(&env, &DataKey::Meter(meter_id)).ok_or(Error::SubscriberNotFound)
+    }
+
+    pub fn subscriber_count(env: Env) -> u32 {
+        storage::counter(&env, &DataKey::SubscriberCount)
+    }
+
+    pub fn active_subscriber_count(env: Env) -> u32 {
+        storage::counter(&env, &DataKey::ActiveSubscriberCount)
+    }
+
