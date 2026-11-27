@@ -179,3 +179,53 @@ fn pay_bills_in_batch() {
     s.advance_days(20);
     s.client.record_reading(&s.reader, &a, &202611, &30); // 2_000, not overdue
 
+    let periods = soroban_sdk::vec![&s.env, 202609u32, 202610, 202611];
+    // two overdue bills (+200 each) and one on time
+    assert_eq!(s.client.pay_bills(&a, &a, &periods), 6_400);
+    let sub = s.client.get_subscriber(&a);
+    assert_eq!(sub.unpaid_bills, 0);
+    assert_eq!(sub.debt, 0);
+    assert_eq!(s.client.treasury_balance(), 6_400);
+}
+
+#[test]
+fn pay_bills_validation() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+    assert_eq!(
+        s.client
+            .try_pay_bills(&a, &a, &soroban_sdk::Vec::new(&s.env)),
+        Err(Ok(Error::EmptyBatch))
+    );
+    // Same period twice: whole batch fails atomically
+    let dup = soroban_sdk::vec![&s.env, 202611u32, 202611];
+    assert_eq!(
+        s.client.try_pay_bills(&a, &a, &dup),
+        Err(Ok(Error::BillAlreadyPaid))
+    );
+    assert!(!s.client.get_bill(&a, &202611).paid);
+
+    let mut many = soroban_sdk::Vec::new(&s.env);
+    for m in 1..=13u32 {
+        many.push_back(202500 + m.min(12));
+    }
+    assert_eq!(
+        s.client.try_pay_bills(&a, &a, &many),
+        Err(Ok(Error::BatchTooLarge))
+    );
+}
+
+#[test]
+fn donations_go_to_the_fund() {
+    let s = setup();
+    let municipality = Address::generate(&s.env);
+    s.token_admin.mint(&municipality, &500_000);
+    s.client.donate(&municipality, &300_000);
+    assert_eq!(s.client.treasury_balance(), 300_000);
+    assert_eq!(s.client.get_stats().total_donations, 300_000);
+    assert_eq!(
+        s.client.try_donate(&municipality, &0),
+        Err(Ok(Error::InvalidAmount))
+    );
+}
