@@ -627,3 +627,48 @@ impl AsadaContract {
         Ok(p.status)
     }
 
+    /// Pays out an approved proposal.
+    pub fn execute_proposal(env: Env, proposal_id: u32) -> Result<(), Error> {
+        storage::require_admin(&env);
+        storage::require_not_paused(&env)?;
+        let mut p = storage::proposal(&env, proposal_id)?;
+        if p.status != ProposalStatus::Approved {
+            return Err(Error::ProposalNotApproved);
+        }
+        p.status = ProposalStatus::Executed;
+        storage::save_proposal(&env, &p);
+        spend(&env, &p.recipient, p.amount)?;
+        FundsSpent {
+            recipient: p.recipient,
+            amount: p.amount,
+            proposal_id: Some(proposal_id),
+            incident_id: None,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------
+    // Public queries (transparency)
+    // ------------------------------------------------------------------
+
+    pub fn get_admin(env: Env) -> Address {
+        storage::admin(&env)
+    }
+
+    pub fn get_pending_admin(env: Env) -> Option<Address> {
+        storage::pending_admin(&env)
+    }
+
+    pub fn get_token(env: Env) -> Address {
+        storage::token(&env)
+    }
+
+    pub fn get_tariff(env: Env) -> Tariff {
+        storage::tariff(&env)
+    }
+
+    pub fn get_stats(env: Env) -> Stats {
+        storage::stats(&env)
+    }
+
