@@ -83,3 +83,38 @@ impl AsadaContract {
         .publish(&env);
     }
 
+    /// Updates the tariff (e.g. after approval by ARESEP, the national regulator).
+    /// Existing bills keep the conditions they were issued with.
+    pub fn update_tariff(env: Env, tariff: Tariff) -> Result<(), Error> {
+        storage::require_admin(&env);
+        tariff::validate_tariff(&tariff)?;
+        storage::set_tariff(&env, &tariff);
+        TariffUpdated {
+            base_fee: tariff.base_fee,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Authorizes a plumber / meter reader.
+    pub fn add_reader(env: Env, reader: Address) {
+        storage::require_admin(&env);
+        storage::write(&env, &DataKey::Reader(reader.clone()), &true);
+        ReaderUpdated {
+            reader,
+            authorized: true,
+        }
+        .publish(&env);
+    }
+
+    /// Revokes a plumber / meter reader.
+    pub fn remove_reader(env: Env, reader: Address) {
+        storage::require_admin(&env);
+        storage::remove(&env, &DataKey::Reader(reader.clone()));
+        ReaderUpdated {
+            reader,
+            authorized: false,
+        }
+        .publish(&env);
+    }
+
