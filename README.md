@@ -162,3 +162,38 @@ stellar contract invoke --id asada --network testnet --source neighbor -- get_st
 
 ---
 
+## ✅ Pruebas
+
+**59 pruebas**: 5 unitarias de la matemática de la tarifa y 54 de integración, separadas por módulo en [`contracts/asada/src/test/`](contracts/asada/src/test).
+
+| Módulo | Qué se prueba |
+|---|---|
+| `tariff.rs` (unitarias) | Límites de cada bloque, overflow, mora antes y después del vencimiento, periodos válidos, validación de tarifa |
+| `pricing.rs` | Cotización por bloques, comercial y social, tarifa inválida (también en el constructor), mora no retroactiva |
+| `admin.rs` | Configuración inicial, **firma del admin verificada con `env.auths()`**, rechazo sin firma, admin en dos pasos, fontaneros, pausa |
+| `subscribers.rs` | Registro, duplicados, medidores únicos, baja con deuda, reasignar un medidor, cambio de categoría, paginación y tope de página |
+| `billing.rs` | Recibo por diferencia de lecturas, historial de periodos, lectura menor, periodo inválido, permisos, pago a tiempo y con mora, pago de un familiar, doble pago, pago en lote atómico, donaciones |
+| `service.rs` | Suspensión con 2 recibos, reconexión al estar al día, cobro durante la suspensión, conteo de activos |
+| `incidents.rs` | Ciclo completo, validaciones, solo abonados reportan, tope de emergencia, sin fondos no se registra el gasto |
+| `governance.rs` | Aprobación y ejecución, rechazo por mayoría, empate, falta de quórum, reglas de voto, **snapshot de votantes**, cancelación, reversión si no hay fondos, propuestas inválidas |
+| `integration.rs` | Un mes completo, y un año de operación con 5 abonados donde se verifica que **lo recaudado más lo donado menos lo gastado sea igual al saldo** |
+
+```
+test result: ok. 59 passed; 0 failed
+```
+
+### Prueba real en testnet
+| Paso | Resultado |
+|---|---|
+| Despliegue | [tx b0af2cd6…](https://stellar.expert/explorer/testnet/tx/b0af2cd6e7be730282de3d22d622026f0d0a2b33d8124dc495e7e30ce1e7123f) |
+| Lectura 100 → 110 m³ (202610) | Recibo de `15000000` stroops (1,5 XLM) |
+| Lectura 110 → 135 m³ (202611) | Recibo de `27500000` stroops (2,75 XLM) |
+| `pay_bills` de los dos meses | [tx 0f9db52a…](https://stellar.expert/explorer/testnet/tx/0f9db52a085b2ae624143458e3bf96efb8c8004bb5ffdffe1b030a44b4c1cb1f): `42500000` en una transferencia |
+| Donación de 5 XLM | [tx 42581360…](https://stellar.expert/explorer/testnet/tx/42581360e32f68c98034f7c06d66ab631a1bce4968a9e17aca0b42900ce39713) |
+| Reporte de fuga | Incidente #1 |
+| Medidor duplicado | Rechazado con `Error(Contract, #203)` |
+| `get_stats` | `bills_issued: 2, bills_paid: 2, total_collected: 42500000, total_donations: 50000000, total_consumption_m3: 35` |
+| `treasury_balance` | `92500000` (9,25 XLM) |
+
+---
+
