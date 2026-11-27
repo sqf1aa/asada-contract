@@ -56,3 +56,58 @@ fn incident_input_validation() {
     );
 }
 
+#[test]
+fn non_subscriber_cannot_report() {
+    let s = setup();
+    let stranger = Address::generate(&s.env);
+    assert_eq!(
+        s.client
+            .try_report_incident(&stranger, &IncidentKind::Outage, &s.s("No water")),
+        Err(Ok(Error::SubscriberNotFound))
+    );
+}
+
+#[test]
+fn emergency_expense_respects_limit() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.fund_treasury(100_000);
+    let plumber = Address::generate(&s.env);
+    let id = s
+        .client
+        .report_incident(&a, &IncidentKind::Leak, &s.s("Broken water main"));
+
+    s.client.emergency_expense(&id, &plumber, &30_000);
+    assert_eq!(s.token.balance(&plumber), 30_000);
+    assert_eq!(s.client.get_incident(&id).spent, 30_000);
+
+    // 30_000 + 25_000 > 50_000
+    assert_eq!(
+        s.client.try_emergency_expense(&id, &plumber, &25_000),
+        Err(Ok(Error::EmergencyLimitExceeded))
+    );
+    s.client.emergency_expense(&id, &plumber, &20_000);
+    assert_eq!(s.client.get_stats().total_spent, 50_000);
+
+    s.client.resolve_incident(&id, &s.s("Fixed"));
+    assert_eq!(
+        s.client.try_emergency_expense(&id, &plumber, &1),
+        Err(Ok(Error::IncidentAlreadyResolved))
+    );
+}
+
+#[test]
+fn emergency_expense_needs_funds() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    let id = s
+        .client
+        .report_incident(&a, &IncidentKind::Leak, &s.s("Leak"));
+    assert_eq!(
+        s.client
+            .try_emergency_expense(&id, &Address::generate(&s.env), &10),
+        Err(Ok(Error::InsufficientFunds))
+    );
+    // Failed call leaves no trace
+    assert_eq!(s.client.get_incident(&id).spent, 0);
+}
