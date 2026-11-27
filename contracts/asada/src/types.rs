@@ -83,3 +83,46 @@ pub struct Bill {
     pub paid_by: Option<Address>,
 }
 
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum IncidentKind {
+    Leak,
+    Outage,
+    WaterQuality,
+    LowPressure,
+    Other,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum IncidentStatus {
+    Open,
+    InProgress,
+    Resolved,
+}
+
+/// Public report of a problem in the water system.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Incident {
+    pub id: u32,
+    pub reporter: Address,
+    pub kind: IncidentKind,
+    pub description: String,
+    pub status: IncidentStatus,
+    pub created_at: u64,
+    pub resolved_at: u64,
+    pub resolution_note: String,
+    pub spent: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProposalStatus {
+    Active,
+    Approved,
+    Rejected,
+    Executed,
+    Cancelled,
+}
+
