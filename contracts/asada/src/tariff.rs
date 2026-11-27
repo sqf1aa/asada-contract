@@ -96,3 +96,29 @@ fn mul(a: i128, b: i128) -> Result<i128, Error> {
 mod tests {
     use super::*;
 
+    fn t() -> Tariff {
+        Tariff {
+            base_fee: 1_000,
+            tier1_limit: 15,
+            tier1_price: 100,
+            tier2_limit: 40,
+            tier2_price: 200,
+            tier3_price: 500,
+            commercial_multiplier_bps: 15_000,
+            social_discount_bps: 5_000,
+            late_fee_bps: 1_000,
+            due_days: 15,
+            emergency_limit: 50_000,
+            quorum_bps: 3_000,
+        }
+    }
+
+    #[test]
+    fn block_boundaries() {
+        let t = t();
+        assert_eq!(bill_amount(&t, Category::Residential, 15), Ok(2_500));
+        assert_eq!(bill_amount(&t, Category::Residential, 16), Ok(2_700));
+        assert_eq!(bill_amount(&t, Category::Residential, 40), Ok(7_500));
+        assert_eq!(bill_amount(&t, Category::Residential, 41), Ok(8_000));
+    }
+
