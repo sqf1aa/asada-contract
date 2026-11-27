@@ -146,3 +146,38 @@ pub fn set_stats(env: &Env, stats: &Stats) {
     set_instance(env, &DataKey::Stats, stats);
 }
 
+pub fn is_paused(env: &Env) -> bool {
+    get_instance(env, &DataKey::Paused).unwrap_or(false)
+}
+
+pub fn set_paused(env: &Env, paused: bool) {
+    set_instance(env, &DataKey::Paused, &paused);
+}
+
+pub fn require_not_paused(env: &Env) -> Result<(), Error> {
+    if is_paused(env) {
+        Err(Error::ContractPaused)
+    } else {
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Counters
+// ---------------------------------------------------------------------------
+
+pub fn counter(env: &Env, key: &DataKey) -> u32 {
+    get_instance(env, key).unwrap_or(0)
+}
+
+pub fn set_counter(env: &Env, key: &DataKey, value: u32) {
+    set_instance(env, key, &value);
+}
+
+/// Increments a counter and returns the new value (ids start at 1).
+pub fn next_id(env: &Env, key: &DataKey) -> Result<u32, Error> {
+    let id = counter(env, key).checked_add(1).ok_or(Error::Overflow)?;
+    set_counter(env, key, id);
+    Ok(id)
+}
+
