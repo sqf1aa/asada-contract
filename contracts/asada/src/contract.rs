@@ -463,3 +463,34 @@ impl AsadaContract {
         Ok(())
     }
 
+    /// Emergency expense (e.g. fixing a broken main) without waiting for a vote,
+    /// capped by `emergency_limit` per incident and tied to an unresolved incident.
+    pub fn emergency_expense(
+        env: Env,
+        incident_id: u32,
+        recipient: Address,
+        amount: i128,
+    ) -> Result<(), Error> {
+        storage::require_admin(&env);
+        storage::require_not_paused(&env)?;
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let mut inc = open_incident(&env, incident_id)?;
+        let spent = inc.spent.checked_add(amount).ok_or(Error::Overflow)?;
+        if spent > storage::tariff(&env).emergency_limit {
+            return Err(Error::EmergencyLimitExceeded);
+        }
+        inc.spent = spent;
+        storage::save_incident(&env, &inc);
+        spend(&env, &recipient, amount)?;
+        FundsSpent {
+            recipient,
+            amount,
+            proposal_id: None,
+            incident_id: Some(incident_id),
+        }
+        .publish(&env);
+        Ok(())
+    }
+
