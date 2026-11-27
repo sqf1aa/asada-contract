@@ -96,3 +96,46 @@ fn voting_rules_are_enforced() {
         .record_reading(&s.reader, &delinquent, &202611, &20);
     s.client.suspend_service(&delinquent);
 
+    let id = s
+        .client
+        .create_proposal(&s.admin, &1_000, &s.s("New meters"), &5);
+    s.client.vote(&v1, &id, &true);
+    assert_eq!(
+        s.client.try_vote(&v1, &id, &true),
+        Err(Ok(Error::AlreadyVoted))
+    );
+    assert_eq!(
+        s.client.try_vote(&delinquent, &id, &true),
+        Err(Ok(Error::NotEligibleToVote))
+    );
+    let stranger = Address::generate(&s.env);
+    assert_eq!(
+        s.client.try_vote(&stranger, &id, &true),
+        Err(Ok(Error::SubscriberNotFound))
+    );
+    assert_eq!(
+        s.client.try_vote(&v1, &99, &true),
+        Err(Ok(Error::ProposalNotFound))
+    );
+    s.advance_days(6);
+    assert_eq!(
+        s.client.try_vote(&v1, &id, &false),
+        Err(Ok(Error::VotingClosed))
+    );
+}
+
+#[test]
+fn subscribers_registered_after_proposal_cannot_vote() {
+    let s = setup();
+    s.subscriber("MED-001", Category::Residential);
+    let id = s
+        .client
+        .create_proposal(&s.admin, &1_000, &s.s("Valves"), &5);
+    // Registering new accounts mid-vote cannot swing the result
+    let late = s.subscriber("MED-002", Category::Residential);
+    assert_eq!(
+        s.client.try_vote(&late, &id, &true),
+        Err(Ok(Error::NotEligibleToVote))
+    );
+}
+
