@@ -494,3 +494,30 @@ impl AsadaContract {
         Ok(())
     }
 
+    // ------------------------------------------------------------------
+    // Spending proposals and community voting
+    // ------------------------------------------------------------------
+
+    /// The board proposes a fund expense. Subscribers registered so far vote
+    /// for `duration_days`.
+    pub fn create_proposal(
+        env: Env,
+        recipient: Address,
+        amount: i128,
+        description: String,
+        duration_days: u64,
+    ) -> Result<u32, Error> {
+        let proposer = storage::require_admin(&env);
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        if description.is_empty() {
+            return Err(Error::EmptyDescription);
+        }
+        if duration_days == 0 || duration_days > MAX_VOTING_DAYS {
+            return Err(Error::InvalidDuration);
+        }
+        let active = storage::counter(&env, &DataKey::ActiveSubscriberCount);
+        let quorum = storage::tariff(&env).quorum_bps;
+        let required = ((active as u64 * quorum as u64) / tariff::BPS as u64).max(1) as u32;
+
