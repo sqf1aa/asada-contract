@@ -75,3 +75,26 @@ fn reader_management() {
     assert!(!s.client.is_reader(&r));
 }
 
+#[test]
+fn pause_blocks_token_movements() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+
+    s.client.set_paused(&true);
+    assert!(s.client.is_paused());
+    assert_eq!(
+        s.client.try_pay_bill(&a, &a, &202611),
+        Err(Ok(Error::ContractPaused))
+    );
+    assert_eq!(
+        s.client.try_donate(&a, &100),
+        Err(Ok(Error::ContractPaused))
+    );
+
+    // Readings keep working while paused
+    s.client.record_reading(&s.reader, &a, &202612, &20);
+
+    s.client.set_paused(&false);
+    s.client.pay_bill(&a, &a, &202611);
+}
