@@ -826,3 +826,44 @@ fn collect(env: &Env, payer: &Address, amount: i128) {
     token_client(env).transfer(payer, env.current_contract_address(), &amount);
 }
 
+/// Pays out from the community fund after checking the balance.
+fn spend(env: &Env, recipient: &Address, amount: i128) -> Result<(), Error> {
+    let client = token_client(env);
+    let this = env.current_contract_address();
+    if client.balance(&this) < amount {
+        return Err(Error::InsufficientFunds);
+    }
+    let mut stats = storage::stats(env);
+    stats.total_spent = stats
+        .total_spent
+        .checked_add(amount)
+        .ok_or(Error::Overflow)?;
+    storage::set_stats(env, &stats);
+    client.transfer(&this, recipient, &amount);
+    Ok(())
+}
+
+/// Loads an incident that is not resolved yet.
+fn open_incident(env: &Env, id: u32) -> Result<Incident, Error> {
+    let inc = storage::incident(env, id)?;
+    if inc.status == IncidentStatus::Resolved {
+        return Err(Error::IncidentAlreadyResolved);
+    }
+    Ok(inc)
+}
+
+/// Generic pagination over indexed storage entries.
+fn page<T, F>(env: &Env, start: u32, limit: u32, total: u32, get: F) -> Vec<T>
+where
+    T: soroban_sdk::IntoVal<Env, soroban_sdk::Val> + soroban_sdk::TryFromVal<Env, soroban_sdk::Val>,
+    F: Fn(u32) -> Option<T>,
+{
+    let mut out = Vec::new(env);
+    let end = start.saturating_add(limit.min(MAX_PAGE)).min(total);
+    for i in start..end {
+        if let Some(item) = get(i) {
+            out.push_back(item);
+        }
+    }
+    out
+}
