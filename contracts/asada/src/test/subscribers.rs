@@ -62,3 +62,40 @@ fn cannot_deactivate_with_debt() {
     );
 }
 
+#[test]
+fn meter_can_be_reassigned_after_deactivation() {
+    let s = setup();
+    let seller = s.subscriber("MED-001", Category::Residential);
+    s.client.deactivate_subscriber(&seller);
+    let buyer = s.subscriber("MED-001", Category::Residential);
+    assert_eq!(s.client.subscriber_by_meter(&s.s("MED-001")), buyer);
+    assert_eq!(s.client.subscriber_count(), 2);
+}
+
+#[test]
+fn category_change_affects_next_bill() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.update_category(&a, &Category::Social);
+    assert_eq!(s.client.record_reading(&s.reader, &a, &202611, &10), 1_000);
+}
+
+#[test]
+fn list_subscribers_is_paginated() {
+    let s = setup();
+    let all = s.subscribers(7);
+    let first = s.client.list_subscribers(&0, &3);
+    assert_eq!(first.len(), 3);
+    assert_eq!(first.get(0).unwrap(), all.get(0).unwrap());
+    let rest = s.client.list_subscribers(&3, &10);
+    assert_eq!(rest.len(), 4);
+    assert_eq!(rest.get(3).unwrap(), all.get(6).unwrap());
+    assert_eq!(s.client.list_subscribers(&10, &5).len(), 0);
+}
+
+#[test]
+fn page_size_is_capped() {
+    let s = setup();
+    s.subscribers(60);
+    assert_eq!(s.client.list_subscribers(&0, &1_000).len(), 50);
+}
