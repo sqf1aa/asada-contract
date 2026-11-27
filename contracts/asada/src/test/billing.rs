@@ -76,3 +76,41 @@ fn period_must_increase_and_be_valid() {
     );
 }
 
+#[test]
+fn only_readers_or_admin_can_record() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    let stranger = Address::generate(&s.env);
+    assert_eq!(
+        s.client.try_record_reading(&stranger, &a, &202611, &10),
+        Err(Ok(Error::NotAuthorized))
+    );
+    // The admin can
+    s.client.record_reading(&s.admin, &a, &202611, &10);
+
+    // A revoked reader can no longer record
+    s.client.remove_reader(&s.reader);
+    assert_eq!(
+        s.client.try_record_reading(&s.reader, &a, &202612, &20),
+        Err(Ok(Error::NotAuthorized))
+    );
+}
+
+#[test]
+fn cannot_bill_inactive_subscriber() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.deactivate_subscriber(&a);
+    assert_eq!(
+        s.client.try_record_reading(&s.reader, &a, &202611, &10),
+        Err(Ok(Error::SubscriberInactive))
+    );
+}
+
+#[test]
+fn pay_on_time_has_no_late_fee() {
+    let s = setup();
+    let a = s.subscriber("MED-001", Category::Residential);
+    s.client.record_reading(&s.reader, &a, &202611, &10);
+    s.advance_days(5);
+
