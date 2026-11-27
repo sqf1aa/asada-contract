@@ -43,3 +43,22 @@ pub struct Tariff {
     pub quorum_bps: u32,
 }
 
+/// Subscriber data.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Subscriber {
+    pub account: Address,
+    pub meter_id: String,
+    pub category: Category,
+    /// Registration order (0-based). Used for voter snapshots.
+    pub index: u32,
+    pub last_reading: u32,
+    pub last_period: u32,
+    pub bill_count: u32,
+    pub unpaid_bills: u32,
+    pub debt: i128,
+    pub active: bool,
+    pub suspended: bool,
+    pub registered_at: u64,
+}
+
