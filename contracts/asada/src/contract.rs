@@ -304,3 +304,28 @@ impl AsadaContract {
         Ok(total)
     }
 
+    /// Pays several bills of the same subscriber with a single token transfer.
+    /// Returns the total paid.
+    pub fn pay_bills(
+        env: Env,
+        payer: Address,
+        account: Address,
+        periods: Vec<u32>,
+    ) -> Result<i128, Error> {
+        payer.require_auth();
+        storage::require_not_paused(&env)?;
+        if periods.is_empty() {
+            return Err(Error::EmptyBatch);
+        }
+        if periods.len() > MAX_BATCH {
+            return Err(Error::BatchTooLarge);
+        }
+        let mut total: i128 = 0;
+        for period in periods.iter() {
+            let paid = settle_bill(&env, &payer, &account, period)?;
+            total = total.checked_add(paid).ok_or(Error::Overflow)?;
+        }
+        collect(&env, &payer, total);
+        Ok(total)
+    }
+
