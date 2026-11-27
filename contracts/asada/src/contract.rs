@@ -697,3 +697,28 @@ impl AsadaContract {
         storage::counter(&env, &DataKey::ActiveSubscriberCount)
     }
 
+    /// Paginated list of subscribers in registration order.
+    pub fn list_subscribers(env: Env, start: u32, limit: u32) -> Vec<Address> {
+        let total = storage::counter(&env, &DataKey::SubscriberCount);
+        page(&env, start, limit, total, |i| {
+            storage::read(&env, &DataKey::SubscriberAt(i))
+        })
+    }
+
+    pub fn get_bill(env: Env, account: Address, period: u32) -> Result<Bill, Error> {
+        storage::bill(&env, &account, period)
+    }
+
+    /// Paginated list of a subscriber's bill periods, oldest first.
+    pub fn list_bill_periods(
+        env: Env,
+        account: Address,
+        start: u32,
+        limit: u32,
+    ) -> Result<Vec<u32>, Error> {
+        let total = storage::subscriber(&env, &account)?.bill_count;
+        Ok(page(&env, start, limit, total, |i| {
+            storage::read(&env, &DataKey::BillPeriodAt(account.clone(), i))
+        }))
+    }
+
